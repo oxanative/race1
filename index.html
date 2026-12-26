@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>サーキットレース 3D - Circuit Racing 3D</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+
+  <div id="hud" class="hidden">
+    <div class="panel" id="speedPanel"><div id="speed">0</div><div class="unit">km/h</div></div>
+    <div class="panel" id="racePanel">
+      <div class="row"><span>POS</span><strong id="pos">1 / 6</strong></div>
+      <div class="row"><span>LAP</span><strong id="lap">1 / 3</strong></div>
+      <div class="row"><span>TIME</span><strong id="time">0:00.000</strong></div>
+      <div class="row"><span>BEST</span><strong id="best">--:--.---</strong></div>
+      <div class="row"><span>LAST</span><strong id="lastLap">--:--.---</strong></div>
+    </div>
+    <canvas id="minimap" width="220" height="220"></canvas>
+    <div id="message" class="hidden"></div>
+    <div id="countdown" class="hidden">3</div>
+    <div id="boostMeter"><div id="boostFill"></div><span>BOOST</span></div>
+  </div>
+
+  <div id="startScreen">
+    <h1>CIRCUIT<br>RACING <span>3D</span></h1>
+    <p>本格サーキットレース<br>3周・全6台でバトル</p>
+    <div class="controls">
+      <div>常時アクセル</div><div><kbd>S / ↓</kbd> ブレーキ / バック</div>
+      <div><kbd>A / D</kbd> ステア</div><div><kbd>Shift</kbd> ブースト</div>
+      <div><kbd>Space</kbd> ハンドブレーキ</div><div><kbd>R</kbd> リスタート</div>
+      <div><kbd>P</kbd> ポーズ</div><div><kbd>Esc</kbd> メニュー</div>
+    </div>
+    <button id="startBtn">🏁 レース開始</button>
+    <p class="note">※ 音が出ます。ブラウザで「音量」を調整してください。</p>
+  </div>
+
+  <div id="resultScreen" class="hidden">
+    <h2 id="resultTitle">FINISH</h2>
+    <div id="resultTable"></div>
+    <p id="resultSummary"></p>
+    <button id="retryBtn">もう一度レースする</button>
+  </div>
+
+  <div id="touchControls">
+    <button id="btnLeft">◀</button><button id="btnRight">▶</button>
+    <button id="btnGas">GAS</button><button id="btnBrake">BRK</button>
+  </div>
+</div>
+<script type="module" src="game.js"></script>
+</body>
+</html>
