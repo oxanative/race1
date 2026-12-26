@@ -84,8 +84,8 @@ if(e.code==='KeyP'&&state==='racing') paused=!paused;
 if(e.code==='Escape'&&state==='racing'){state='menu';hud.classList.add('hidden');startScreen.classList.remove('hidden');}
 if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();});
 addEventListener('keyup',e=>keys[e.code]=false);
-let tiltSteer=0,tiltActive=false;
-addEventListener('deviceorientation',e=>{if(e.gamma==null)return; tiltActive=true; tiltSteer=Math.abs(e.gamma)<5?0:Math.max(-1,Math.min(1,-e.gamma/25));}); // 右傾き(gamma>0)は右旋回(-1)／小さい傾きは無視
+let tiltGamma=0,tiltZero=0,tiltActive=false;
+addEventListener('deviceorientation',e=>{if(e.gamma==null)return; tiltActive=true; tiltGamma=e.gamma;});
 addEventListener('touchstart',()=>{keys['ArrowDown']=true;},{passive:true});
 addEventListener('touchend',e=>{if(e.touches.length===0) keys['ArrowDown']=false;},{passive:true});
 $('startBtn').addEventListener('click',()=>{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().catch(()=>{}); initAudio();startRace();});
@@ -94,7 +94,7 @@ function bindTouch(id,code){const el=$(id); el.addEventListener('touchstart',e=>
 bindTouch('btnLeft','ArrowLeft'); bindTouch('btnRight','ArrowRight'); bindTouch('btnGas','ArrowUp'); bindTouch('btnBrake','ArrowDown');
 function fmt(t){if(t==null)return '--:--.---'; const m=Math.floor(t/60),s=t-m*60; return `${m}:${s.toFixed(3).padStart(6,'0')}`;}
 function showMsg(txt,ms=1200){const m=$('message'); m.textContent=txt; m.classList.remove('hidden'); setTimeout(()=>m.classList.add('hidden'),ms);}
-function startRace(){placeGrid(); state='countdown'; raceTime=0; countdownT=3.999; paused=false;
+function startRace(){tiltZero=tiltGamma; placeGrid(); state='countdown'; raceTime=0; countdownT=3.999; paused=false;
 startScreen.classList.add('hidden'); resultScreen.classList.add('hidden'); hud.classList.remove('hidden'); $('countdown').classList.remove('hidden');}
 function finishRace(){state='finished'; $('countdown').classList.add('hidden');
 const sorted=[...racers].sort((a,b)=>b.progress-a.progress);
@@ -119,7 +119,7 @@ if(boosting&&r.boost>0&&!braking&&r.speed>=0){r.speed+=34*dt; r.boost=Math.max(0
 if(!braking) r.speed+=r.speed<0?25*dt:22*dt;
 if(braking) r.speed=r.speed>0.5?r.speed-30*dt:-10/3.6;
 if(keys['Space']) r.speed-=Math.sign(r.speed)*55*dt;
-const targetSteer=tiltActive?tiltSteer:((keys['ArrowLeft']||keys['KeyA']?1:0)+(keys['ArrowRight']||keys['KeyD']?-1:0));
+const tiltDelta=tiltGamma-tiltZero; const targetSteer=tiltActive?(Math.abs(tiltDelta)<4?0:Math.max(-1,Math.min(1,-tiltDelta/25))):((keys['ArrowLeft']||keys['KeyA']?1:0)+(keys['ArrowRight']||keys['KeyD']?-1:0));
 r.steer+=(targetSteer-r.steer)*Math.min(1,dt*6);
 // 高速ほど切れにくい飽和モデル（最大約2.2 rad/s）／後退時は speed が負なので旋回方向も自動で逆になる
 r.yaw+=r.steer*2.2*(r.speed/(Math.abs(r.speed)+12))*dt*(r.offTrack?.55:1);
