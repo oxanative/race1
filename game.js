@@ -85,7 +85,7 @@ if(e.code==='Escape'&&state==='racing'){state='menu';hud.classList.add('hidden')
 if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();});
 addEventListener('keyup',e=>keys[e.code]=false);
 let tiltSteer=0,tiltActive=false;
-addEventListener('deviceorientation',e=>{if(e.gamma==null)return; tiltActive=true; tiltSteer=Math.max(-1,Math.min(1,e.gamma/25));});
+addEventListener('deviceorientation',e=>{if(e.gamma==null)return; tiltActive=true; tiltSteer=Math.abs(e.gamma)<5?0:Math.max(-1,Math.min(1,-e.gamma/25));}); // 右傾き(gamma>0)は右旋回(-1)／小さい傾きは無視
 addEventListener('touchstart',()=>{keys['ArrowDown']=true;},{passive:true});
 addEventListener('touchend',e=>{if(e.touches.length===0) keys['ArrowDown']=false;},{passive:true});
 $('startBtn').addEventListener('click',()=>{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().catch(()=>{}); initAudio();startRace();});
