@@ -119,7 +119,7 @@ if(boosting&&r.boost>0&&!braking&&r.speed>=0){r.speed+=34*dt; r.boost=Math.max(0
 if(!braking) r.speed+=r.speed<0?25*dt:22*dt;
 if(braking) r.speed=r.speed>0.5?r.speed-30*dt:-10/3.6;
 if(keys['Space']) r.speed-=Math.sign(r.speed)*55*dt;
-const tiltDelta=tiltGamma-tiltZero; const targetSteer=tiltActive?(Math.abs(tiltDelta)<=8?0:Math.sign(tiltDelta)*Math.min(1,(Math.abs(tiltDelta)-8)/20)):((keys['ArrowLeft']||keys['KeyA']?1:0)+(keys['ArrowRight']||keys['KeyD']?-1:0));
+const tiltDelta=tiltGamma-tiltZero; const targetSteer=tiltActive?(Math.abs(tiltDelta)<=8?0:-Math.sign(tiltDelta)*Math.min(1,(Math.abs(tiltDelta)-8)/20)):((keys['ArrowLeft']||keys['KeyA']?1:0)+(keys['ArrowRight']||keys['KeyD']?-1:0));
 r.steer+=(targetSteer-r.steer)*Math.min(1,dt*6);
 // 高速ほど切れにくい飽和モデル（最大約2.2 rad/s）／後退時は speed が負なので旋回方向も自動で逆になる
 r.yaw+=r.steer*2.2*(r.speed/(Math.abs(r.speed)+12))*dt*(r.offTrack?.55:1);
