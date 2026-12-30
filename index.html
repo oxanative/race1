@@ -1,58 +1,176 @@
 <!DOCTYPE html>
-<html lang="ja">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>サーキットレース 3D - Circuit Racing 3D</title>
-<link rel="stylesheet" href="style.css">
-<script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
-</script>
-</head>
-<body>
-<div id="app">
-  <canvas id="game"></canvas>
-
-  <div id="hud" class="hidden">
-    <div class="panel" id="speedPanel"><div id="speed">0</div><div class="unit">km/h</div></div>
-    <div class="panel" id="racePanel">
-      <div class="row"><span>POS</span><strong id="pos">1 / 6</strong></div>
-      <div class="row"><span>LAP</span><strong id="lap">1 / 3</strong></div>
-      <div class="row"><span>TIME</span><strong id="time">0:00.000</strong></div>
-      <div class="row"><span>BEST</span><strong id="best">--:--.---</strong></div>
-      <div class="row"><span>LAST</span><strong id="lastLap">--:--.---</strong></div>
-    </div>
-    <canvas id="minimap" width="220" height="220"></canvas>
-    <div id="message" class="hidden"></div>
-    <div id="countdown" class="hidden">3</div>
-    <div id="boostMeter"><div id="boostFill"></div><span>BOOST</span></div>
-  </div>
-
-  <div id="startScreen">
-    <h1>CIRCUIT<br>RACING <span>3D</span></h1>
-    <p>本格サーキットレース<br>3周・全6台でバトル</p>
-    <div class="controls">
-      <div>常時アクセル</div><div><kbd>S / ↓</kbd> ブレーキ / バック</div>
-      <div><kbd>A / D</kbd> ステア</div><div><kbd>Shift</kbd> ブースト</div>
-      <div><kbd>Space</kbd> ハンドブレーキ</div><div><kbd>R</kbd> リスタート</div>
-      <div><kbd>P</kbd> ポーズ</div><div><kbd>Esc</kbd> メニュー</div>
-    </div>
-    <button id="startBtn">🏁 レース開始</button>
-    <p class="note">※ 音が出ます。ブラウザで「音量」を調整してください。</p>
-  </div>
-
-  <div id="resultScreen" class="hidden">
-    <h2 id="resultTitle">FINISH</h2>
-    <div id="resultTable"></div>
-    <p id="resultSummary"></p>
-    <button id="retryBtn">もう一度レースする</button>
-  </div>
-
-  <div id="touchControls">
-    <button id="btnLeft">◀</button><button id="btnRight">▶</button>
-    <button id="btnGas">GAS</button><button id="btnBrake">BRK</button>
-  </div>
+<html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>サーキットレース 3D</title>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#0a0f1a;font-family:'Segoe UI',sans-serif;color:#fff}
+#hud{position:absolute;inset:0;pointer-events:none;z-index:10}
+#top{position:absolute;top:16px;left:16px;display:flex;gap:10px}
+.card{background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:10px 14px;backdrop-filter:blur(6px)}
+.card b{font-size:22px}#pos{color:#ffd54a}#speed{position:absolute;bottom:24px;right:24px;text-align:right}
+#speedVal{font-size:52px;font-weight:900}#speedVal small{font-size:18px}
+#tiltVec{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);width:180px;height:60px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.3);border-radius:10px;text-align:center;font-size:14px}
+#tiltArrow{position:absolute;left:50%;top:8px;font-size:28px;transition:transform .1s}
+#retryBtn{position:absolute;top:16px;right:16px;pointer-events:auto;z-index:20;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:10px;padding:10px 14px;font-size:16px;cursor:pointer}
+#msg{position:absolute;top:22%;left:50%;transform:translateX(-50%);font-size:52px;font-weight:900;text-shadow:0 4px 20px #000;opacity:0;transition:.3s}
+#minimap{position:absolute;bottom:24px;left:24px;width:220px;height:220px;background:rgba(0,0,0,.55);border-radius:14px;border:1px solid rgba(255,255,255,.3)}
+#help{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);font-size:13px;text-align:center;background:rgba(0,0,0,.45);padding:8px 14px;border-radius:10px}
+#start{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle,#123,#000 70%);z-index:20}
+#startBox{text-align:center;background:rgba(255,255,255,.08);border:1px solid #fff3;border-radius:20px;padding:36px 44px}
+h1{font-size:48px;margin:0}button{font-size:20px;padding:12px 28px;border:0;border-radius:12px;background:#ffcf3f;cursor:pointer;font-weight:800}
+#count{position:absolute;top:38%;left:50%;transform:translateX(-50%);font-size:90px;font-weight:900;z-index:15;text-shadow:0 4px 20px #000}
+@media(max-width:700px){#minimap{display:none}#help{display:none}h1{font-size:32px}}
+</style></head><body>
+<div id="hud">
+<div id="top"><div class="card">順位 <b id="pos">5 / 6</b></div><div class="card">周回 <b id="lap">1 / 3</b></div><div class="card">ベスト <b id="best">--:--</b></div><div class="card">残り <b id="time">--</b></div></div>
+<div id="msg"></div><div id="count"></div>
+<canvas id="minimap" width="220" height="220"></canvas>
+<div id="speed" class="card"><div id="speedVal">0 <small>km/h</small></div><div id="gear">GEAR N</div></div>
+<div id="tiltVec"><div id="tiltArrow">➤</div><div id="tiltVal">傾き 0°</div></div>
+<button id="retryBtn">🔄 リトライ</button>
+<div id="help">W / ↑ アクセル &nbsp; S / ↓ ブレーキ &nbsp; A,D / ←,→ ステア &nbsp; SPACE ハンドブレーキ &nbsp; C カメラ &nbsp; R リスタート</div>
 </div>
-<script type="module" src="game.js"></script>
-</body>
-</html>
+<div id="start"><div id="startBox"><h1>🏁 サーキットレース</h1><p>3周・6台の本格サーキット。コースアウト・壁・ライバルとの接触に注意！</p><button id="startBtn">レース開始</button><p>タッチ: 左側ステア / 右側ペダル</p></div></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const pts=[[-140,-160],[-140,-120],[-140,-80],[-140,-40],[-140,0],[-140,40],[-140,80],[-100,130],[-20,150],[0,150],[60,150],[100,150],[140,130],[170,60],[170,-20],[170,-60],[170,-100],[120,-150],[80,-160],[40,-160],[-40,-160],[-80,-160]];
+const curve=new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(p[0],0,p[1])),true,'catmullrom',0.35);
+const SEG=400, HALF=11;
+const samples=[]; for(let i=0;i<SEG;i++){const t=i/SEG; const p=curve.getPoint(t); const tan=curve.getTangent(t); const n=new THREE.Vector3(-tan.z,0,tan.x).normalize(); samples.push({t,p,tan,n});}
+let TRACK_LEN=0; for(let i=0;i<SEG;i++) TRACK_LEN+=samples[i].p.distanceTo(samples[(i+1)%SEG].p);
+function ribbonGeo(width,y){const pos=[],idx=[]; samples.forEach(s=>{pos.push(s.p.x+s.n.x*width/2,y,s.p.z+s.n.z*width/2,s.p.x-s.n.x*width/2,y,s.p.z-s.n.z*width/2);}); for(let i=0;i<SEG;i++){const a=i*2,b=((i+1)%SEG)*2; idx.push(a,b,a+1,b,b+1,a+1);} const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setIndex(idx); g.computeVertexNormals(); return g;}
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x87ceeb); scene.fog=new THREE.Fog(0x87ceeb,120,420);
+const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,1000);
+const renderer=new THREE.WebGLRenderer({antialias:true}); renderer.setSize(innerWidth,innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.shadowMap.enabled=true; document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x446644,1.2)); const sun=new THREE.DirectionalLight(0xffffff,2); sun.position.set(80,140,60); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048); sun.shadow.camera.left=-180; sun.shadow.camera.right=180; sun.shadow.camera.top=180; sun.shadow.camera.bottom=-180; sun.shadow.camera.near=10; sun.shadow.camera.far=400; sun.shadow.bias=-0.0005; sun.shadow.camera.updateProjectionMatrix(); renderer.shadowMap.type=THREE.PCFSoftShadowMap; scene.add(sun);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(600,600),new THREE.MeshStandardMaterial({color:0x3d8a3a})); ground.rotation.x=-Math.PI/2; ground.position.y=-.15; ground.receiveShadow=true; scene.add(ground);
+scene.add(new THREE.Mesh(ribbonGeo(HALF*2,0),new THREE.MeshStandardMaterial({color:0x333333,roughness:.9})));
+const lineMat=new THREE.MeshBasicMaterial({color:0xffffff});
+for(let i=0;i<SEG;i+=4){const s=samples[i]; const m=new THREE.Mesh(new THREE.PlaneGeometry(1,4),lineMat); m.position.set(s.p.x,0.05,s.p.z); m.rotation.x=-Math.PI/2; m.rotation.z=Math.atan2(s.tan.x,s.tan.z); scene.add(m);}
+for(let i=0;i<SEG;i+=3){for(const sgn of [-1,1]){const s=samples[i]; const m=new THREE.Mesh(new THREE.BoxGeometry(2.2,1.1,1.2), i%6===0?new THREE.MeshStandardMaterial({color:0xcc2222}):new THREE.MeshStandardMaterial({color:0xffffff,roughness:.6})); m.position.set(s.p.x+s.n.x*sgn*(HALF+1.2),0.55,s.p.z+s.n.z*sgn*(HALF+1.2)); m.rotation.y=Math.atan2(s.tan.x,s.tan.z); m.castShadow=true; scene.add(m);}}
+function tree(x,z){const g=new THREE.Group(); const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.5,.7,3),new THREE.MeshStandardMaterial({color:0x6b4226})); trunk.position.y=1.5; const leaf=new THREE.Mesh(new THREE.SphereGeometry(3,12,10),new THREE.MeshStandardMaterial({color:0x1e7d32})); leaf.position.y=5; leaf.castShadow=true; g.add(trunk,leaf); g.position.set(x,0,z); scene.add(g);}
+for(let i=0;i<70;i++){const s=samples[Math.floor(Math.random()*SEG)]; const d=30+Math.random()*40, sgn=Math.random()<.5?-1:1; const x=s.p.x+s.n.x*sgn*d, z=s.p.z+s.n.z*sgn*d; if(Math.abs(x)<220&&Math.abs(z)<220) tree(x,z);}
+for(let i=0;i<8;i++){const s=samples[Math.floor(Math.random()*SEG)]; const b=new THREE.Mesh(new THREE.BoxGeometry(18,12+Math.random()*10,18),new THREE.MeshStandardMaterial({color:0x9aa5b5})); b.position.set(s.p.x+s.n.x*60,6,s.p.z+s.n.z*60); b.castShadow=true; scene.add(b);}
+const startS=samples[0]; const gantry=new THREE.Mesh(new THREE.BoxGeometry(30,1,1),new THREE.MeshStandardMaterial({color:0x222222})); gantry.position.set(startS.p.x,7,startS.p.z); gantry.rotation.y=Math.atan2(startS.tan.x,startS.tan.z); scene.add(gantry);
+
+function makeShadowBlob(){const m=new THREE.Mesh(new THREE.PlaneGeometry(2.4,4.4),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.35,depthWrite:false})); m.rotation.x=-Math.PI/2; m.position.y=0.03; return m;}
+function makeCar(color){const g=new THREE.Group(); g.add(makeShadowBlob()); const body=new THREE.Mesh(new THREE.BoxGeometry(2.2,0.6,4.6),new THREE.MeshStandardMaterial({color,metalness:.6,roughness:.35})); body.position.y=.55; body.castShadow=true; g.add(body); const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.6,.55,2),new THREE.MeshStandardMaterial({color:0x111122,roughness:.15,metalness:.8})); cabin.position.set(0,1.15,-.2); g.add(cabin); const nose=new THREE.Mesh(new THREE.BoxGeometry(2,.35,1),new THREE.MeshStandardMaterial({color})); nose.position.set(0,.5,2.4); g.add(nose); const wing=new THREE.Mesh(new THREE.BoxGeometry(2.4,.15,.6),new THREE.MeshStandardMaterial({color:0x111111})); wing.position.set(0,1,-2.3); g.add(wing); const wheels=[]; [[-.95,1.5],[.95,1.5],[-.95,-1.5],[.95,-1.5]].forEach(([x,z])=>{const w=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.45,16),new THREE.MeshStandardMaterial({color:0x111111})); w.rotation.z=Math.PI/2; w.position.set(x,.42,z); w.castShadow=true; g.add(w); wheels.push(w);}); g.userData.wheels=wheels; return g;}
+const colors=[0xffcc00,0x2f7bff,0xff4444,0x22cc55,0xaa33ff,0xff8844]; const TOTAL_LAPS=3; const racers=[];
+const START_BASE=55; // 西側の長い直線の中間付近(サンプル55)をスタートラインとする
+function startIndex(i){return ((START_BASE-i*12)%SEG+SEG)%SEG;} // スタート直前を12サンプルずつ後方にずらしたグリッド
+for(let i=0;i<6;i++){const mesh=makeCar(colors[i]); scene.add(mesh); const sp=samples[startIndex(i)]; const pos=sp.p.clone().add(new THREE.Vector3(sp.n.x*(i%2?4:-4),0,sp.n.z*(i%2?4:-4))); racers.push({mesh,pos,vel:new THREE.Vector3(),heading:Math.atan2(sp.tan.x,sp.tan.z),speed:0,lap:1,progress:0,finished:false,finishTime:0,ai:i>0,skill:.65+Math.random()*.2,off:false,steer:0});}
+racers[0].ai=true; racers[5].ai=false; // プレイヤーは最後尾(6番手)からスタート
+const player=racers[5];
+function loadCarModel(file,list){
+ new GLTFLoader().load(file,({scene:model})=>{
+  list.forEach(r=>{
+   const clone=model.clone(true);
+   const box=new THREE.Box3().setFromObject(clone);
+   const size=new THREE.Vector3(); box.getSize(size);
+   const longest=Math.max(size.x,size.y,size.z)||1;
+   clone.scale.setScalar(4.6/longest); // 全長を約4.6mに正規化
+   const wrapper=new THREE.Group(); wrapper.userData={wheels:[]}; wrapper.add(clone);
+   const box2=new THREE.Box3().setFromObject(wrapper);
+   const c=new THREE.Vector3(); box2.getCenter(c);
+   clone.position.set(-c.x,-box2.min.y,-c.z); // 中心を原点・下部を地面に合わせる
+   wrapper.add(makeShadowBlob()); // GLBの影が弱い場合の簡易地面影
+   wrapper.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.type!=='CircleGeometry'){o.castShadow=true; o.receiveShadow=true;}});
+   scene.remove(r.mesh); r.mesh=wrapper; r.glb=true; scene.add(wrapper);
+   wrapper.position.copy(r.pos); wrapper.rotation.set(0,r.heading,0); // モデルの前進方向は+Zとして進行方向へ
+  });
+ },undefined,err=>console.warn('GLB読み込み失敗(簡易モデルで継続):',err));
+}
+function loadCarModels(){
+ loadCarModel('tavriukha_1990s_red_clean.glb',[player]); // 自分=赤
+ loadCarModel('tavriukha_1990s_white_dirty.glb',racers.filter(r=>r.ai)); // 敵=白(汚れ)
+}
+function nearestSample(pos){let best=0,bd=1e9; for(let i=0;i<SEG;i+=2){const d=pos.distanceToSquared(samples[i].p); if(d<bd){bd=d;best=i;}} return {idx:best,dist:Math.sqrt(bd)};}
+function progressOf(r){return nearestSample(r.pos).idx/SEG;}
+function lateral(r){const s=samples[nearestSample(r.pos).idx]; return new THREE.Vector3().subVectors(r.pos,s.p).dot(s.n);}
+const keys={}; let camMode=0; let camTarget=new THREE.Vector3(0,1.2,0); addEventListener('keydown',e=>{keys[e.code]=true; if(e.code==='Enter'&&state==='ready'){requestTilt(); document.getElementById('start').style.display='none'; if(!audioCtx) initAudio(); startCountdown();} if(e.code==='KeyR') restartRace(); if(e.code==='KeyC') camMode=(camMode+1)%3;}); addEventListener('keyup',e=>keys[e.code]=false);
+let touch={left:false,gas:false}; addEventListener('touchstart',e=>{requestTilt(); for(const t of e.touches){if(t.clientX<innerWidth/2) touch.left=true; else touch.gas=true;}}); addEventListener('touchend',()=>{touch={left:false,gas:false};});
+let tiltSteer=0, tiltGamma=0, tiltAvailable=false; const onTilt=e=>{if(e.gamma!=null){tiltAvailable=true; tiltGamma=e.gamma; tiltSteer=THREE.MathUtils.clamp(-e.gamma/20,-1,1);}};
+addEventListener('deviceorientation',onTilt); addEventListener('deviceorientationabsolute',onTilt);
+function requestTilt(){if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().then(()=>{}).catch(()=>{});}
+let audioCtx,engineOsc,engineGain;
+function initAudio(){audioCtx=new (window.AudioContext||window.webkitAudioContext)(); engineOsc=audioCtx.createOscillator(); engineOsc.type='sawtooth'; engineGain=audioCtx.createGain(); engineGain.gain.value=0; const f=audioCtx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=800; engineOsc.connect(f); f.connect(engineGain); engineGain.connect(audioCtx.destination); engineOsc.start();}
+function beep(freq,dur=.15){if(!audioCtx)return; const o=audioCtx.createOscillator(),g=audioCtx.createGain(); o.frequency.value=freq; o.connect(g); g.connect(audioCtx.destination); g.gain.value=.2; o.start(); o.stop(audioCtx.currentTime+dur);}
+let state='ready',raceTime=0,lapStart=0,bestLap=Infinity,msgTimer=0;
+function showMsg(txt,ms=1800){const el=document.getElementById('msg'); el.textContent=txt; el.style.opacity=1; clearTimeout(msgTimer); msgTimer=setTimeout(()=>el.style.opacity=0,ms);}
+function resetRace(){racers.forEach((r,i)=>{const sp=samples[startIndex(i)]; r.pos=sp.p.clone().add(new THREE.Vector3(sp.n.x*(i%2?4:-4),0,sp.n.z*(i%2?4:-4))); r.vel.set(0,0,0); r.heading=Math.atan2(sp.tan.x,sp.tan.z); r.speed=0; r.dist=0; r.lap=1; r.progress=startIndex(i)/SEG; r.startProgress=startIndex(i)/SEG; r.armed=false; r.startPassed=startIndex(i)>=START_BASE; r.finished=false; r.finishTime=0; r.steer=0; r.mesh.position.copy(r.pos); r.mesh.rotation.set(0,r.heading,0);}); raceTime=0; lapStart=0; bestLap=Infinity; state='ready'; document.getElementById('count').textContent='';}
+function restartRace(){if(state==='count') return; document.getElementById('start').style.display='none'; if(!audioCtx) initAudio(); resetRace(); startCountdown();}
+resetRace();
+loadCarModels();
+document.getElementById('startBtn').addEventListener('click',()=>{requestTilt(); document.getElementById('start').style.display='none'; if(!audioCtx) initAudio(); startCountdown();});
+document.getElementById('retryBtn').addEventListener('click',()=>{requestTilt(); restartRace();});
+function startCountdown(){state='count'; let n=3; const el=document.getElementById('count'); el.textContent=n; beep(440); const iv=setInterval(()=>{n--; if(n>0){el.textContent=n; beep(440);} else if(n===0){el.textContent='GO!'; beep(880,.3);} else {clearInterval(iv); el.textContent=''; state='racing'; raceTime=0; lapStart=0; showMsg('🏁 スタート!',1200);} },900);}
+
+function updateCar(r,dt){
+ let steer=0,throttle=0,brake=0,handbrake=0;
+ if(r.ai){
+   const {idx}=nearestSample(r.pos); const lat=lateral(r);
+   // 速度に応じて先読み距離を伸ばし、コース中心へ引き寄せる目標点を作る
+   const ahead=Math.round(12+r.speed*0.35); const look=samples[(idx+ahead)%SEG];
+   const target=new THREE.Vector3().copy(look.p).addScaledVector(look.n,-lat*0.85);
+   const desired=Math.atan2(target.x-r.pos.x,target.z-r.pos.z);
+   let diff=((desired-r.heading+Math.PI*3)%(Math.PI*2))-Math.PI;
+   steer=THREE.MathUtils.clamp(diff*2.2,-1,1);
+   // 中心から離れたら強く戻す(壁際では最優先)
+   // heading増加は -n 方向への旋回。lat>0(+n側)なら正のsteerで中心へ戻す
+   if(Math.abs(lat)>4) steer+=THREE.MathUtils.clamp(lat*0.12,-1,1);
+   if(Math.abs(lat)>HALF-4) steer+=Math.sign(lat)*1; // 壁際は中心へ全力
+   // 曲率・ずれに応じた目標速度: 速いほど・ずれが大きいほど減速
+   const maxAI=55*r.skill;
+   const targetSpeed=maxAI*(1-Math.min(Math.abs(diff)*1.1,0.65))*(Math.abs(lat)>HALF-4?0.45:1);
+   if(r.speed>targetSpeed+2){brake=1; throttle=0;} else throttle=1;
+   if(r.off){throttle=1; brake=0; steer+=Math.sign(lat)*1;} // 壁に触れた直後は中心へ戻すため走行継続(ブレーキで止めない)
+ }
+ else {if(keys.KeyW||keys.ArrowUp||touch.gas) throttle=1; if(keys.KeyS||keys.ArrowDown) brake=1; if(keys.Space) handbrake=1; if(Math.abs(tiltSteer)>0.15) steer=tiltSteer; else {if(keys.KeyA||keys.ArrowLeft||touch.left) steer=1; if(keys.KeyD||keys.ArrowRight) steer=-1;}}
+ steer=THREE.MathUtils.clamp(steer,-1,1);
+ r.steer=THREE.MathUtils.lerp(r.steer,steer,Math.min(1,dt*(r.ai?8:4.5))); // AIは素早く、プレイヤーは緩やかに
+ const maxSpeed=r.ai?55*r.skill:68; const turnRate=(r.ai?0.85:0.55)*(1-r.speed/maxSpeed*.55); // AIは旋回しやすく、プレイヤーは緩め
+ r.heading+=r.steer*turnRate*dt*(r.speed>=0?1:-1);
+ // 速度制御: W=前進 / S・↓=ブレーキ→停止後にバック / Space=ハンドブレーキ(減速のみ)
+ if(throttle){ r.speed+=((r.ai?16:22)-(2.2+r.speed*.04))*dt; } // AIは加速も弱め
+ else if(handbrake){ r.speed-=Math.sign(r.speed)*40*dt; if(Math.abs(r.speed)<1) r.speed=0; }
+ else if(brake){ if(r.speed>0.1) r.speed-=30*dt; else if(r.ai) r.speed=0; else r.speed-=10*dt; } // プレイヤーは停止後にバック加速、AIは停止のみ
+ else if(r.speed!==0){ const before=r.speed; r.speed-=Math.sign(r.speed)*(2.2+Math.abs(r.speed)*.04)*dt; if(Math.sign(r.speed)!==Math.sign(before)) r.speed=0; }
+ if(r.speed>maxSpeed) r.speed=maxSpeed; if(r.speed<-15) r.speed=-15; if(!r.ai && !brake && !throttle && !handbrake && Math.abs(r.speed)<0.05) r.speed=0;
+ const dir=new THREE.Vector3(Math.sin(r.heading),0,Math.cos(r.heading)); r.vel.copy(dir).multiplyScalar(r.speed); r.pos.addScaledVector(r.vel,dt); r.dist=(r.dist||0)+r.speed*dt; // 走行距離の累積(順位判定用)
+ const lat=lateral(r); const {idx}=nearestSample(r.pos);
+ if(Math.abs(lat)>HALF+1){const s=samples[idx]; const sgn=Math.sign(lat); r.pos.sub(new THREE.Vector3(s.n.x*sgn*(Math.abs(lat)-(HALF+1)),0,s.n.z*sgn*(Math.abs(lat)-(HALF+1))));
+   // 進行ベクトルから壁法線(n)成分を除去し、壁に沿って滑るように補正する
+   const dir=new THREE.Vector3(Math.sin(r.heading),0,Math.cos(r.heading)); dir.addScaledVector(s.n,-dir.dot(s.n)); if(dir.lengthSq()>1e-6){dir.normalize(); r.heading=Math.atan2(dir.x,dir.z);} r.speed*=.8;
+   if(Math.abs(r.speed)>5 && !r.ai) showMsg('💥 壁に衝突!',900); r.off=true;} else r.off=false;
+ for(const o of racers){if(o!==r&&r.pos.distanceTo(o.pos)<2.6){r.pos.add(new THREE.Vector3().subVectors(r.pos,o.pos).normalize().multiplyScalar(.5)); r.speed*=.8;}}
+ r.mesh.position.copy(r.pos); r.mesh.rotation.y=r.heading; (r.mesh.userData.wheels||[]).forEach(w=>w.rotation.x+=r.speed*dt/0.42); r.mesh.rotation.z=r.steer*-0.04;
+ const prog=progressOf(r);
+ if(prog>0.5&&r.startPassed) r.armed=true; // スタートライン通過後のみ中間地点で武装
+ const START_PROG=START_BASE/SEG; if((r.progress<START_PROG&&prog>=START_PROG)&&!r.finished){ // スタートライン通過
+   if(r.armed){r.armed=false; if(r.lap>=TOTAL_LAPS){r.finished=true; r.finishTime=raceTime; if(r===player){state='finished'; if(engineGain) engineGain.gain.value=0; showMsg('🏁 ゴール! レース終了',3000); beep(880,.4);} } else {const lt=raceTime-lapStart; if(lt<bestLap&&raceTime>10) bestLap=lt; lapStart=raceTime; r.lap++; showMsg(`周回 ${r.lap} / ${TOTAL_LAPS}`,1200); beep(660,.2);}}
+   r.startPassed=true; // 初回通過は周回数にせず、次周の判定用に記録
+ }
+ r.progress=prog;
+}
+function drawMinimap(){const c=document.getElementById('minimap').getContext('2d'); c.clearRect(0,0,220,220); c.strokeStyle='#fff'; c.lineWidth=3; c.beginPath(); samples.forEach((s,i)=>{const x=110+s.p.x*0.45,y=110+s.p.z*0.45; i?c.lineTo(x,y):c.moveTo(x,y);}); c.closePath(); c.stroke(); racers.forEach((r,i)=>{c.fillStyle=i===0?'#ffcc00':'#fff'; c.beginPath(); c.arc(110+r.pos.x*0.45,110+r.pos.z*0.45,i===0?5:4,0,7); c.fill();});}
+let last=performance.now();
+function loop(){requestAnimationFrame(loop); const now=performance.now(); const dt=Math.min((now-last)/1000,0.05); last=now;
+ if(state==='racing'){raceTime+=dt; racers.forEach(r=>updateCar(r,dt));}
+ if(camMode===0){const back=new THREE.Vector3(Math.sin(player.heading),0,Math.cos(player.heading)).multiplyScalar(-4.5); camera.position.lerp(new THREE.Vector3(player.pos.x+back.x,5,player.pos.z+back.z),.06); camera.lookAt(player.pos.x,1.2,player.pos.z);}
+ else if(camMode===1){camera.position.lerp(new THREE.Vector3(player.pos.x,1.6,player.pos.z),.04); camera.rotation.set(0,player.heading,0);}
+ else{camera.position.lerp(new THREE.Vector3(player.pos.x,40,player.pos.z+30),.02); camera.lookAt(player.pos.x,0,player.pos.z);}
+ if(engineGain){engineGain.gain.value=state==='racing'?0.04+Math.abs(player.speed)/68*0.08:0; engineOsc.frequency.value=60+Math.abs(player.speed)*3;}
+ const sorted=[...racers].sort((a,b)=>{if(a.finished&&b.finished) return a.finishTime-b.finishTime; if(a.finished) return -1; if(b.finished) return 1; return (b.dist||0)-(a.dist||0);});
+ document.getElementById('pos').textContent=`${sorted.indexOf(player)+1} / 6`;
+ document.getElementById('lap').textContent=`${Math.min(player.lap,TOTAL_LAPS)} / ${TOTAL_LAPS}`;
+ document.getElementById('best').textContent=bestLap===Infinity?'--:--':`${Math.floor(bestLap/60)}:${String(Math.floor(bestLap%60)).padStart(2,'0')}`;
+ document.getElementById('time').textContent=(state==='racing'||state==='finished')?`${Math.floor(raceTime/60)}:${String(Math.floor(raceTime%60)).padStart(2,'0')}`:'--';
+ document.getElementById('speedVal').innerHTML=`${Math.round(Math.abs(player.speed)*3.6)} <small>km/h</small>`;
+ const ta=document.getElementById('tiltArrow'); ta.style.transform=`translateX(${Math.round(tiltSteer*45)}px) rotate(${tiltSteer>0.15?180:0}deg)`; document.getElementById('tiltVal').textContent=tiltAvailable?`傾き ${Math.round(tiltGamma)}° / steer ${tiltSteer.toFixed(2)}`:'センサー未検出 (タップで許可)';
+ document.getElementById('gear').textContent=player.speed<0?'GEAR R':player.speed<15?'GEAR 1':player.speed<30?'GEAR 2':player.speed<45?'GEAR 3':player.speed<58?'GEAR 4':'GEAR 5';
+ drawMinimap(); renderer.render(scene,camera);}
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight);});
+loop();
+</script></body></html>
+
